@@ -1,0 +1,17 @@
+# 機密（絕對不能 commit）
+.env
+.env.*
+
+# bot 執行狀態
+state.json
+
+# 可由 raw/ + mapping.csv 重建
+all.csv
+
+# Python 環境與快取
+.venv/
+__pycache__/
+*.pyc
+
+# macOS 系統檔
+.DS_Store
