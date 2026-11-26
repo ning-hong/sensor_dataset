@@ -219,10 +219,24 @@ async def on_message(msg: discord.Message):
 def status_text() -> str:
     lines = ["📊 **收集進度**（日期只計入滿 5 分鐘的錄製）"]
     for lb, s in ds.status().items():
-        warn = f"｜⚠️ {s['warn']} 筆有提醒" if s["warn"] else ""
+        warn = f"｜⚠️ {s['warn']} 筆待確認" if s["warn"] else ""
         lines.append(f"• **{lb}**：{s['files']} 檔｜{fmt_duration(s['seconds'])}"
                      f"｜日期 {len(s['dates'])}/{TARGET_DAYS}{warn}")
+    if any(s["warn"] for s in ds.status().values()):
+        lines.append("用 `/warning list` 查看是哪幾筆")
     return "\n".join(lines)
+
+
+def chunk_lines(lines, limit: int = 1900):
+    """Discord 一則訊息最多 2000 字，太長就切成多則"""
+    buf = ""
+    for ln in lines:
+        if buf and len(buf) + len(ln) + 1 > limit:
+            yield buf
+            buf = ""
+        buf += ln + "\n"
+    if buf:
+        yield buf
 
 
 @tree.command(name="status", description="查看各動作的收集進度")
@@ -265,6 +279,55 @@ async def cmd_restore(interaction: discord.Interaction, sid: str):
             await interaction.followup.send(f"♻️ {r['id']} 已加回資料集")
         except ParseError as e:
             await interaction.followup.send(f"❌ {e}")
+
+
+warning_group = app_commands.Group(name="warning", description="查看與處理有品質提醒的資料")
+
+
+@warning_group.command(name="list", description="列出有品質提醒的資料")
+@app_commands.describe(include_ignored="是否也列出已忽略的提醒（預設否）")
+async def cmd_warning_list(interaction: discord.Interaction, include_ignored: bool = False):
+    rows = ds.warnings(include_ignored=include_ignored)
+    if not rows:
+        await interaction.response.send_message("✅ 目前沒有待確認的提醒")
+        return
+    lines = [f"⚠️ **品質提醒**（{len(rows)} 筆）"]
+    for r in rows:
+        tag = "（已忽略）" if r.get("warn_ignored") else ""
+        lines.append(f"• **{r['id']}**{tag}｜{r['label']}｜{r['record_date']}"
+                     f"｜{fmt_duration(r['duration_s'])}｜{r['note']}")
+    lines.append("處理方式：`/remove S00N` 移出資料集，或 `/warning ignore S00N` 確認沒問題")
+    chunks = list(chunk_lines(lines))
+    await interaction.response.send_message(chunks[0])
+    for c in chunks[1:]:
+        await interaction.followup.send(c)
+
+
+@warning_group.command(name="ignore", description="確認提醒沒問題，之後不再列出（資料保留在資料集）")
+@app_commands.describe(sid="編號，例如 S007")
+async def cmd_warning_ignore(interaction: discord.Interaction, sid: str):
+    await interaction.response.defer()
+    async with lock:
+        try:
+            r = await asyncio.to_thread(ds.ignore_warning, sid)
+            await interaction.followup.send(f"👌 {r['id']} 的提醒已忽略（`/warning unignore {r['id']}` 可復原）")
+        except ParseError as e:
+            await interaction.followup.send(f"❌ {e}")
+
+
+@warning_group.command(name="unignore", description="取消忽略，重新列入待確認")
+@app_commands.describe(sid="編號，例如 S007")
+async def cmd_warning_unignore(interaction: discord.Interaction, sid: str):
+    await interaction.response.defer()
+    async with lock:
+        try:
+            r = await asyncio.to_thread(ds.unignore_warning, sid)
+            await interaction.followup.send(f"↩️ {r['id']} 的提醒已重新列入待確認")
+        except ParseError as e:
+            await interaction.followup.send(f"❌ {e}")
+
+
+tree.add_command(warning_group)
 
 
 # ---------------------------------------------------------------- 啟動

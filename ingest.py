@@ -34,7 +34,7 @@ MAPPING_FIELDS = [
     "id", "label", "placement", "record_start", "record_date",
     "duration_s", "n_rows", "sample_rate_hz", "max_gap_s", "dup_timestamps",
     "original_name", "discord_msg_id", "attachment_id", "uploaded_at",
-    "status", "note",
+    "status", "note", "warn_ignored",
 ]
 ALL_FIELDS = ["id", "label", "time", "gFx", "gFy", "gFz", "gFTotal"]
 REQUIRED_COLS = ["time", "gFx", "gFy", "gFz"]
@@ -221,7 +221,7 @@ class Dataset:
             "original_name": original_name, "discord_msg_id": msg_id,
             "attachment_id": attachment_id,
             "uploaded_at": uploaded_at.strftime("%Y-%m-%d %H:%M:%S"),
-            "status": "ok", "note": "；".join(warns),
+            "status": "ok", "note": "；".join(warns), "warn_ignored": "",
         }
         mapping.append(row)
         self.save_mapping(mapping)
@@ -238,14 +238,42 @@ class Dataset:
     def restore(self, sid: str) -> Dict[str, str]:
         return self._update(sid, status="ok")
 
-    def _update(self, sid: str, **changes) -> Dict[str, str]:
+    def _update(self, sid: str, rebuild: bool = True, **changes) -> Dict[str, str]:
         sid = sid.strip().upper()
         mapping = self.load_mapping()
         for r in mapping:
             if r["id"] == sid:
                 r.update(changes)
                 self.save_mapping(mapping)
-                self.rebuild_all()
+                if rebuild:
+                    self.rebuild_all()
+                return r
+        raise ParseError(f"找不到 {sid}")
+
+    # ---- 品質提醒
+    def warnings(self, include_ignored: bool = False) -> List[Dict[str, str]]:
+        """列出 status=ok 且有提醒的資料；預設不含已忽略的"""
+        return [r for r in self.load_mapping()
+                if r.get("status") == "ok" and r.get("note")
+                and (include_ignored or not r.get("warn_ignored"))]
+
+    def ignore_warning(self, sid: str) -> Dict[str, str]:
+        r = self._find(sid)
+        if not r.get("note"):
+            raise ParseError(f"{r['id']} 沒有品質提醒")
+        # 忽略提醒不影響 all.csv，不需要重建
+        return self._update(sid, rebuild=False, warn_ignored="yes")
+
+    def unignore_warning(self, sid: str) -> Dict[str, str]:
+        r = self._find(sid)
+        if not r.get("warn_ignored"):
+            raise ParseError(f"{r['id']} 的提醒沒有被忽略")
+        return self._update(sid, rebuild=False, warn_ignored="")
+
+    def _find(self, sid: str) -> Dict[str, str]:
+        sid = sid.strip().upper()
+        for r in self.load_mapping():
+            if r["id"] == sid:
                 return r
         raise ParseError(f"找不到 {sid}")
 
@@ -280,6 +308,6 @@ class Dataset:
             s["seconds"] += float(r["duration_s"] or 0)
             if float(r["duration_s"] or 0) >= MIN_DURATION_S:
                 s["dates"].add(r["record_date"])   # 只計入滿 5 分鐘的日期
-            if r.get("note"):
-                s["warn"] += 1
+            if r.get("note") and not r.get("warn_ignored"):
+                s["warn"] += 1   # 只計入尚未忽略的提醒
         return out

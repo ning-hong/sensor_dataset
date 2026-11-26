@@ -41,8 +41,8 @@ Discord bot（SensorBot）監看 `#sensor-upload` 頻道。手機（iPhone + Phy
 檔名帶有開始時間，例如 `gForce_2026-11-25_15-03-05.csv`。
 
 `mapping.csv` 欄位：
-`id, label, placement, record_start, record_date, duration_s, n_rows, sample_rate_hz, max_gap_s, dup_timestamps, original_name, discord_msg_id, attachment_id, uploaded_at, status, note`
-（`status` 為 `ok` 或 `removed`；`note` 記錄品質提醒）
+`id, label, placement, record_start, record_date, duration_s, n_rows, sample_rate_hz, max_gap_s, dup_timestamps, original_name, discord_msg_id, attachment_id, uploaded_at, status, note, warn_ignored`
+（`status` 為 `ok` 或 `removed`；`note` 記錄品質提醒；`warn_ignored` 為 `yes` 表示已用 `/warning ignore` 確認過）
 
 `all.csv` 欄位：`id, label, time, gFx, gFy, gFz, gFTotal`（只包含 `status=ok` 的資料）
 
@@ -60,7 +60,7 @@ python -c "from ingest import Dataset; print(Dataset('.').rebuild_all())"   # �
 - **不要讀取、印出、commit `.env`**，也不要把 Token 或 Webhook 網址（`discord.com/api/webhooks/...`）寫進任何檔案或輸出
 - **不要執行 `git push`**，也不要建立 GitHub repo 或設定 remote。版本控制只在本機
 - **不要修改或刪除 `raw/` 裡的檔案**，它是唯一的原始資料
-- **不要手動編輯 `mapping.csv` 或重新編號**。要改動作請用 Discord 指令 `/relabel`、`/remove`、`/restore`
+- **不要手動編輯 `mapping.csv` 或重新編號**。要改動作請用 Discord 指令 `/relabel`、`/remove`、`/restore`、`/warning ignore`
 - 不要停止正在執行的 bot，除非我要求
 - 不要手動建立 `state.json`（空檔案曾造成 bot 當掉）
 
