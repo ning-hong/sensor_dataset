@@ -244,6 +244,45 @@ async def cmd_status(interaction: discord.Interaction):
     await interaction.response.send_message(status_text())
 
 
+LABEL_ICONS = {"走路": "🚶", "腳踏車": "🚲", "大眾運輸": "🚌"}
+
+
+def list_lines(groups: dict, include_removed: bool) -> list:
+    total = sum(len(v) for v in groups.values())
+    title = "📋 **資料清單**" + ("（含已移出）" if include_removed else "")
+    lines = [f"{title}　共 {total} 筆"]
+    for lb, rows in groups.items():
+        lines.append("")
+        lines.append(f"{LABEL_ICONS.get(lb, '❔')} **{lb}**（{len(rows)} 筆）")
+        if not rows:
+            lines.append("　（沒有資料）")
+        for r in rows:
+            tags = ""
+            if r.get("note") and not r.get("warn_ignored"):
+                tags += " ⚠️"
+            if r.get("status") != "ok":
+                tags += " 🗑️已移出"
+            place = f"｜{r['placement']}" if r.get("placement") else ""
+            lines.append(f"• {r['id']}｜{r['record_date']}｜{fmt_duration(r['duration_s'] or 0)}"
+                         f"{place}{tags}")
+    lines.append("")
+    lines.append("⚠️ = 有品質提醒（`/warning list` 看原因）")
+    return lines
+
+
+@tree.command(name="list", description="列出每筆資料的編號與動作")
+@app_commands.describe(label="只看某個動作（不填則全部）", include_removed="是否也列出已移出的資料（預設否）")
+@app_commands.choices(label=LABEL_CHOICES)
+async def cmd_list(interaction: discord.Interaction,
+                   label: Optional[app_commands.Choice[str]] = None,
+                   include_removed: bool = False):
+    groups = ds.list_records(label=label.value if label else None, include_removed=include_removed)
+    chunks = list(chunk_lines(list_lines(groups, include_removed)))
+    await interaction.response.send_message(chunks[0])
+    for c in chunks[1:]:
+        await interaction.followup.send(c)
+
+
 SIDS_HELP = "編號，可多筆，用逗號隔開，可打區間：S007 或 S003,S005,S010-S012"
 
 

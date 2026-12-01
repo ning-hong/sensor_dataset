@@ -348,6 +348,22 @@ class Dataset:
         return n
 
     # ---- 進度統計
+    def list_records(self, label: Optional[str] = None,
+                     include_removed: bool = False) -> Dict[str, List[Dict[str, str]]]:
+        """依動作分組列出資料（依編號排序）。只讀，不會修改任何檔案"""
+        groups: Dict[str, List[Dict[str, str]]] = {lb: [] for lb in LABELS}
+        for r in self.load_mapping():
+            if r.get("status") != "ok" and not include_removed:
+                continue
+            if label and r.get("label") != label:
+                continue
+            groups.setdefault(r.get("label") or "（無動作）", []).append(r)
+        for rows in groups.values():
+            rows.sort(key=lambda r: int(r["id"][1:]) if r["id"][1:].isdigit() else 0)
+        if label:
+            groups = {label: groups.get(label, [])}
+        return groups
+
     def status(self) -> Dict[str, Dict]:
         out = {lb: {"files": 0, "seconds": 0.0, "dates": set(), "warn": 0} for lb in LABELS}
         for r in self.load_mapping():
