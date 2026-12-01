@@ -257,26 +257,38 @@ async def cmd_relabel(interaction: discord.Interaction, sid: str, label: app_com
             await interaction.followup.send(f"❌ {e}")
 
 
-@tree.command(name="remove", description="把某筆資料移出資料集（檔案保留，可用 /restore 復原）")
-@app_commands.describe(sid="編號，例如 S007")
+def status_change_text(r: dict, icon: str, done: str, already: str) -> str:
+    lines = []
+    if r["changed"]:
+        lines.append(f"{icon} {'、'.join(r['changed'])} {done}（{len(r['changed'])} 筆）")
+    if r["skipped"]:
+        lines.append(f"ℹ️ {'、'.join(r['skipped'])} 原本就{already}，沒有變動")
+    return "\n".join(lines)
+
+
+SIDS_HELP = "編號，可多筆：S007、S003 S005、S003-S007"
+
+
+@tree.command(name="remove", description="把資料移出資料集，可多筆（檔案保留，可用 /restore 復原）")
+@app_commands.describe(sid=SIDS_HELP)
 async def cmd_remove(interaction: discord.Interaction, sid: str):
     await interaction.response.defer()   # 先回應，避免補處理時逾時
     async with lock:
         try:
             r = await asyncio.to_thread(ds.remove, sid)
-            await interaction.followup.send(f"🗑️ {r['id']} 已移出資料集")
+            await interaction.followup.send(status_change_text(r, "🗑️", "已移出資料集", "已移出"))
         except ParseError as e:
             await interaction.followup.send(f"❌ {e}")
 
 
-@tree.command(name="restore", description="把移出的資料加回資料集")
-@app_commands.describe(sid="編號，例如 S007")
+@tree.command(name="restore", description="把移出的資料加回資料集，可多筆")
+@app_commands.describe(sid=SIDS_HELP)
 async def cmd_restore(interaction: discord.Interaction, sid: str):
     await interaction.response.defer()   # 先回應，避免補處理時逾時
     async with lock:
         try:
             r = await asyncio.to_thread(ds.restore, sid)
-            await interaction.followup.send(f"♻️ {r['id']} 已加回資料集")
+            await interaction.followup.send(status_change_text(r, "♻️", "已加回資料集", "在資料集裡"))
         except ParseError as e:
             await interaction.followup.send(f"❌ {e}")
 

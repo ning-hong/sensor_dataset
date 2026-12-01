@@ -81,6 +81,40 @@ class ParseError(Exception):
     pass
 
 
+MAX_IDS_PER_COMMAND = 100   # 防止 S001-S999 這類打錯的範圍
+
+
+def parse_ids(text: str) -> List[str]:
+    """解析一或多個編號，回傳去重後、依輸入順序的清單。
+    接受：'S007'、's7'、'7'；用空白、逗號、頓號分隔；範圍 'S003-S007' 或 'S003~S007'"""
+    tokens = [t for t in re.split(r"[\s,，、]+", (text or "").strip()) if t]
+    if not tokens:
+        raise ParseError("請輸入編號，例如 S007 或 S003 S005 或 S003-S007")
+    num = r"[sS]?(\d+)"
+    out: List[str] = []
+    for t in tokens:
+        m = re.fullmatch(num, t)
+        if m:
+            nums = [int(m.group(1))]
+        else:
+            m = re.fullmatch(num + r"[-~～]" + num, t)
+            if not m:
+                raise ParseError(f"看不懂編號「{t}」，請用 S007、S003 S005 或 S003-S007 的寫法")
+            a, b = int(m.group(1)), int(m.group(2))
+            if a > b:
+                raise ParseError(f"範圍「{t}」前面的號碼要比後面小")
+            if b - a + 1 > MAX_IDS_PER_COMMAND:
+                raise ParseError(f"範圍「{t}」太大（一次最多 {MAX_IDS_PER_COMMAND} 筆）")
+            nums = list(range(a, b + 1))
+        for n in nums:
+            sid = f"S{n:03d}"
+            if sid not in out:
+                out.append(sid)
+    if len(out) > MAX_IDS_PER_COMMAND:
+        raise ParseError(f"一次最多 {MAX_IDS_PER_COMMAND} 筆")
+    return out
+
+
 def parse_sensor_csv(raw: bytes) -> Tuple[List[List[str]], Dict]:
     """解析原始 CSV，回傳 (rows, stats)。rows 每列為 [time, gFx, gFy, gFz, gFTotal]"""
     try:
@@ -232,11 +266,33 @@ class Dataset:
     def relabel(self, sid: str, label: str) -> Dict[str, str]:
         return self._update(sid, label=label)
 
-    def remove(self, sid: str) -> Dict[str, str]:
-        return self._update(sid, status="removed")
+    def remove(self, sids: str) -> Dict[str, List[str]]:
+        """sids 可為多筆，例如 'S003 S005'、'S003,S005'、'S003-S007'"""
+        return self._set_status_many(sids, "removed")
 
-    def restore(self, sid: str) -> Dict[str, str]:
-        return self._update(sid, status="ok")
+    def restore(self, sids: str) -> Dict[str, List[str]]:
+        return self._set_status_many(sids, "ok")
+
+    def _set_status_many(self, sids: str, status: str) -> Dict[str, List[str]]:
+        """一次改多筆的 status。有任何編號找不到就整批不動（避免打錯字）。
+        回傳 {'changed': [...], 'skipped': [...]}，skipped 是原本就已是該狀態的"""
+        ids = parse_ids(sids)
+        mapping = self.load_mapping()
+        by_id = {r["id"]: r for r in mapping}
+        missing = [i for i in ids if i not in by_id]
+        if missing:
+            raise ParseError(f"找不到 {'、'.join(missing)}，這次沒有做任何修改")
+        changed, skipped = [], []
+        for i in ids:
+            if by_id[i].get("status") == status:
+                skipped.append(i)
+            else:
+                by_id[i]["status"] = status
+                changed.append(i)
+        if changed:
+            self.save_mapping(mapping)
+            self.rebuild_all()
+        return {"changed": changed, "skipped": skipped}
 
     def _update(self, sid: str, rebuild: bool = True, **changes) -> Dict[str, str]:
         sid = sid.strip().upper()
