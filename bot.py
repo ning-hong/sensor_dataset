@@ -244,53 +244,46 @@ async def cmd_status(interaction: discord.Interaction):
     await interaction.response.send_message(status_text())
 
 
-@tree.command(name="relabel", description="修改某筆資料的動作")
-@app_commands.describe(sid="編號，例如 S007", label="正確的動作")
-@app_commands.choices(label=LABEL_CHOICES)
-async def cmd_relabel(interaction: discord.Interaction, sid: str, label: app_commands.Choice[str]):
+SIDS_HELP = "編號，可多筆，用逗號隔開，可打區間：S007 或 S003,S005,S010-S012"
+
+
+def batch_result_text(r: dict, done: str) -> str:
+    """把 ingest 回傳的 {'changed': [...], 'skipped': {原因: [...]}} 轉成訊息"""
+    lines = []
+    if r["changed"]:
+        lines.append(f"{done}：{'、'.join(r['changed'])}（{len(r['changed'])} 筆）")
+    for reason, ids in r["skipped"].items():
+        lines.append(f"ℹ️ 沒有變動（{reason}）：{'、'.join(ids)}")
+    return "\n".join(lines)
+
+
+async def run_batch(interaction: discord.Interaction, func, args: tuple, done: str) -> None:
     await interaction.response.defer()   # 先回應，避免補處理時逾時
     async with lock:
         try:
-            r = await asyncio.to_thread(ds.relabel, sid, label.value)
-            await interaction.followup.send(f"✏️ {r['id']} 已改為 **{label.value}**")
+            r = await asyncio.to_thread(func, *args)
+            await interaction.followup.send(batch_result_text(r, done))
         except ParseError as e:
             await interaction.followup.send(f"❌ {e}")
 
 
-def status_change_text(r: dict, icon: str, done: str, already: str) -> str:
-    lines = []
-    if r["changed"]:
-        lines.append(f"{icon} {'、'.join(r['changed'])} {done}（{len(r['changed'])} 筆）")
-    if r["skipped"]:
-        lines.append(f"ℹ️ {'、'.join(r['skipped'])} 原本就{already}，沒有變動")
-    return "\n".join(lines)
-
-
-SIDS_HELP = "編號，可多筆：S007、S003 S005、S003-S007"
+@tree.command(name="relabel", description="修改資料的動作，可多筆（逗號隔開、可打區間）")
+@app_commands.describe(sid=SIDS_HELP, label="正確的動作")
+@app_commands.choices(label=LABEL_CHOICES)
+async def cmd_relabel(interaction: discord.Interaction, sid: str, label: app_commands.Choice[str]):
+    await run_batch(interaction, ds.relabel, (sid, label.value), f"✏️ 已改為 **{label.value}**")
 
 
 @tree.command(name="remove", description="把資料移出資料集，可多筆（檔案保留，可用 /restore 復原）")
 @app_commands.describe(sid=SIDS_HELP)
 async def cmd_remove(interaction: discord.Interaction, sid: str):
-    await interaction.response.defer()   # 先回應，避免補處理時逾時
-    async with lock:
-        try:
-            r = await asyncio.to_thread(ds.remove, sid)
-            await interaction.followup.send(status_change_text(r, "🗑️", "已移出資料集", "已移出"))
-        except ParseError as e:
-            await interaction.followup.send(f"❌ {e}")
+    await run_batch(interaction, ds.remove, (sid,), "🗑️ 已移出資料集")
 
 
 @tree.command(name="restore", description="把移出的資料加回資料集，可多筆")
 @app_commands.describe(sid=SIDS_HELP)
 async def cmd_restore(interaction: discord.Interaction, sid: str):
-    await interaction.response.defer()   # 先回應，避免補處理時逾時
-    async with lock:
-        try:
-            r = await asyncio.to_thread(ds.restore, sid)
-            await interaction.followup.send(status_change_text(r, "♻️", "已加回資料集", "在資料集裡"))
-        except ParseError as e:
-            await interaction.followup.send(f"❌ {e}")
+    await run_batch(interaction, ds.restore, (sid,), "♻️ 已加回資料集")
 
 
 warning_group = app_commands.Group(name="warning", description="查看與處理有品質提醒的資料")
@@ -308,35 +301,24 @@ async def cmd_warning_list(interaction: discord.Interaction, include_ignored: bo
         tag = "（已忽略）" if r.get("warn_ignored") else ""
         lines.append(f"• **{r['id']}**{tag}｜{r['label']}｜{r['record_date']}"
                      f"｜{fmt_duration(r['duration_s'])}｜{r['note']}")
-    lines.append("處理方式：`/remove S00N` 移出資料集，或 `/warning ignore S00N` 確認沒問題")
+    lines.append("處理方式：`/remove S003,S005` 移出資料集，或 `/warning ignore S003,S005` 確認沒問題（可打區間 S003-S007）")
     chunks = list(chunk_lines(lines))
     await interaction.response.send_message(chunks[0])
     for c in chunks[1:]:
         await interaction.followup.send(c)
 
 
-@warning_group.command(name="ignore", description="確認提醒沒問題，之後不再列出（資料保留在資料集）")
-@app_commands.describe(sid="編號，例如 S007")
+@warning_group.command(name="ignore", description="確認提醒沒問題，之後不再列出，可多筆（資料保留在資料集）")
+@app_commands.describe(sid=SIDS_HELP)
 async def cmd_warning_ignore(interaction: discord.Interaction, sid: str):
-    await interaction.response.defer()
-    async with lock:
-        try:
-            r = await asyncio.to_thread(ds.ignore_warning, sid)
-            await interaction.followup.send(f"👌 {r['id']} 的提醒已忽略（`/warning unignore {r['id']}` 可復原）")
-        except ParseError as e:
-            await interaction.followup.send(f"❌ {e}")
+    await run_batch(interaction, ds.ignore_warning, (sid,),
+                    "👌 提醒已忽略（`/warning unignore` 可復原）")
 
 
-@warning_group.command(name="unignore", description="取消忽略，重新列入待確認")
-@app_commands.describe(sid="編號，例如 S007")
+@warning_group.command(name="unignore", description="取消忽略，重新列入待確認，可多筆")
+@app_commands.describe(sid=SIDS_HELP)
 async def cmd_warning_unignore(interaction: discord.Interaction, sid: str):
-    await interaction.response.defer()
-    async with lock:
-        try:
-            r = await asyncio.to_thread(ds.unignore_warning, sid)
-            await interaction.followup.send(f"↩️ {r['id']} 的提醒已重新列入待確認")
-        except ParseError as e:
-            await interaction.followup.send(f"❌ {e}")
+    await run_batch(interaction, ds.unignore_warning, (sid,), "↩️ 提醒已重新列入待確認")
 
 
 tree.add_command(warning_group)

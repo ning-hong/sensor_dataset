@@ -11,7 +11,7 @@ import os
 import re
 import tempfile
 from datetime import datetime
-from typing import Dict, List, Optional, Tuple
+from typing import Callable, Dict, List, Optional, Tuple
 
 # ---------------------------------------------------------------- 設定
 LABELS = ["走路", "腳踏車", "大眾運輸"]
@@ -86,10 +86,10 @@ MAX_IDS_PER_COMMAND = 100   # 防止 S001-S999 這類打錯的範圍
 
 def parse_ids(text: str) -> List[str]:
     """解析一或多個編號，回傳去重後、依輸入順序的清單。
-    接受：'S007'、's7'、'7'；用空白、逗號、頓號分隔；範圍 'S003-S007' 或 'S003~S007'"""
+    接受：'S007'、's7'、'7'；用逗號分隔（空白、頓號也可）；範圍 'S003-S007' 或 'S003~S007'"""
     tokens = [t for t in re.split(r"[\s,，、]+", (text or "").strip()) if t]
     if not tokens:
-        raise ParseError("請輸入編號，例如 S007 或 S003 S005 或 S003-S007")
+        raise ParseError("請輸入編號，例如 S007 或 S003,S005,S010-S012")
     num = r"[sS]?(\d+)"
     out: List[str] = []
     for t in tokens:
@@ -99,7 +99,7 @@ def parse_ids(text: str) -> List[str]:
         else:
             m = re.fullmatch(num + r"[-~～]" + num, t)
             if not m:
-                raise ParseError(f"看不懂編號「{t}」，請用 S007、S003 S005 或 S003-S007 的寫法")
+                raise ParseError(f"看不懂編號「{t}」，請用 S007 或 S003,S005,S010-S012 的寫法")
             a, b = int(m.group(1)), int(m.group(2))
             if a > b:
                 raise ParseError(f"範圍「{t}」前面的號碼要比後面小")
@@ -262,49 +262,23 @@ class Dataset:
         self.rebuild_all()
         return row, warns
 
-    # ---- 修改
-    def relabel(self, sid: str, label: str) -> Dict[str, str]:
-        return self._update(sid, label=label)
+    # ---- 修改（全部都可多筆：'S003,S005,S010-S012'）
+    # 規則：只要有一個編號找不到，整批都不改（避免打錯字改到一半）。
+    # 回傳 {'changed': [...], 'skipped': {原因: [...]}}
+    def relabel(self, sids: str, label: str) -> Dict:
+        return self._update_many(
+            sids, "label", label,
+            skip=lambda r: f"原本就是{label}" if r.get("label") == label else None)
 
-    def remove(self, sids: str) -> Dict[str, List[str]]:
-        """sids 可為多筆，例如 'S003 S005'、'S003,S005'、'S003-S007'"""
-        return self._set_status_many(sids, "removed")
+    def remove(self, sids: str) -> Dict:
+        return self._update_many(
+            sids, "status", "removed",
+            skip=lambda r: "原本就已移出" if r.get("status") == "removed" else None)
 
-    def restore(self, sids: str) -> Dict[str, List[str]]:
-        return self._set_status_many(sids, "ok")
-
-    def _set_status_many(self, sids: str, status: str) -> Dict[str, List[str]]:
-        """一次改多筆的 status。有任何編號找不到就整批不動（避免打錯字）。
-        回傳 {'changed': [...], 'skipped': [...]}，skipped 是原本就已是該狀態的"""
-        ids = parse_ids(sids)
-        mapping = self.load_mapping()
-        by_id = {r["id"]: r for r in mapping}
-        missing = [i for i in ids if i not in by_id]
-        if missing:
-            raise ParseError(f"找不到 {'、'.join(missing)}，這次沒有做任何修改")
-        changed, skipped = [], []
-        for i in ids:
-            if by_id[i].get("status") == status:
-                skipped.append(i)
-            else:
-                by_id[i]["status"] = status
-                changed.append(i)
-        if changed:
-            self.save_mapping(mapping)
-            self.rebuild_all()
-        return {"changed": changed, "skipped": skipped}
-
-    def _update(self, sid: str, rebuild: bool = True, **changes) -> Dict[str, str]:
-        sid = sid.strip().upper()
-        mapping = self.load_mapping()
-        for r in mapping:
-            if r["id"] == sid:
-                r.update(changes)
-                self.save_mapping(mapping)
-                if rebuild:
-                    self.rebuild_all()
-                return r
-        raise ParseError(f"找不到 {sid}")
+    def restore(self, sids: str) -> Dict:
+        return self._update_many(
+            sids, "status", "ok",
+            skip=lambda r: "原本就在資料集裡" if r.get("status") == "ok" else None)
 
     # ---- 品質提醒
     def warnings(self, include_ignored: bool = False) -> List[Dict[str, str]]:
@@ -313,25 +287,45 @@ class Dataset:
                 if r.get("status") == "ok" and r.get("note")
                 and (include_ignored or not r.get("warn_ignored"))]
 
-    def ignore_warning(self, sid: str) -> Dict[str, str]:
-        r = self._find(sid)
-        if not r.get("note"):
-            raise ParseError(f"{r['id']} 沒有品質提醒")
+    def ignore_warning(self, sids: str) -> Dict:
+        def skip(r):
+            if not r.get("note"):
+                return "沒有品質提醒"
+            if r.get("warn_ignored"):
+                return "原本就已忽略"
+            return None
         # 忽略提醒不影響 all.csv，不需要重建
-        return self._update(sid, rebuild=False, warn_ignored="yes")
+        return self._update_many(sids, "warn_ignored", "yes", skip=skip, rebuild=False)
 
-    def unignore_warning(self, sid: str) -> Dict[str, str]:
-        r = self._find(sid)
-        if not r.get("warn_ignored"):
-            raise ParseError(f"{r['id']} 的提醒沒有被忽略")
-        return self._update(sid, rebuild=False, warn_ignored="")
+    def unignore_warning(self, sids: str) -> Dict:
+        return self._update_many(
+            sids, "warn_ignored", "",
+            skip=lambda r: "提醒沒有被忽略" if not r.get("warn_ignored") else None,
+            rebuild=False)
 
-    def _find(self, sid: str) -> Dict[str, str]:
-        sid = sid.strip().upper()
-        for r in self.load_mapping():
-            if r["id"] == sid:
-                return r
-        raise ParseError(f"找不到 {sid}")
+    def _update_many(self, sids: str, field: str, value: str,
+                     skip: Callable[[Dict[str, str]], Optional[str]],
+                     rebuild: bool = True) -> Dict:
+        ids = parse_ids(sids)
+        mapping = self.load_mapping()
+        by_id = {r["id"]: r for r in mapping}
+        missing = [i for i in ids if i not in by_id]
+        if missing:
+            raise ParseError(f"找不到 {'、'.join(missing)}，這次沒有做任何修改")
+        changed: List[str] = []
+        skipped: Dict[str, List[str]] = {}
+        for i in ids:
+            reason = skip(by_id[i])
+            if reason:
+                skipped.setdefault(reason, []).append(i)
+            else:
+                by_id[i][field] = value
+                changed.append(i)
+        if changed:
+            self.save_mapping(mapping)
+            if rebuild:
+                self.rebuild_all()
+        return {"changed": changed, "skipped": skipped}
 
     # ---- 重建 all.csv（每次都從 raw/ + mapping 重新產生）
     def rebuild_all(self) -> int:
