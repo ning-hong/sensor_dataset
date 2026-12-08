@@ -28,6 +28,7 @@ Discord bot（SensorBot）監看 `#sensor-upload` 頻道。手機（iPhone + Phy
 | `requirements.txt` | `discord.py>=2.3` | ✅ |
 | `使用說明.md` | 使用者操作說明 | ✅ |
 | `CLAUDE.md` | 本檔 | ✅ |
+| `prompt.md` | 我對 LLM agent 下過的指令紀錄（作業要附） | ✅ |
 | `mapping.csv` | 編號 ↔ 動作對照表（bot 自動維護） | ✅ |
 | `raw/` | 原始 CSV（bot 自動寫入） | ✅ |
 | `all.csv` | 合併資料，可重建 | ❌ |
@@ -69,6 +70,13 @@ python -c "from ingest import Dataset; print(Dataset('.').rebuild_all())"   # �
 - 改 `ingest.py` 後，先用 `raw/` 裡的檔案在**暫存資料夾**測試（`Dataset('/tmp/test_ds')`），不要直接在真實資料上試
 - 保持 Python 3.9+ 相容
 - 修改後告訴我要不要重啟 bot
+
+### Prompt 紀錄（作業要求）
+- 老師要求用 LLM agent 處理資料，本專案的 agent 就是 Claude Code
+- 2026-12-04～12-08 曾用 Hermes Agent，紀錄保留在 `prompt.md`（標「Hermes」的段落）與 `analysis/`，不要刪除。之後只用 Claude Code，新紀錄不再加 Hermes 段落
+- 每次對話都要把我的指令**原文**加到 `prompt.md`：依日期分段，格式 `- HH:MM　原文`（台灣時間），包含「好」這類確認
+- 重要的處理（例如跑了哪個程式、處理了哪些編號）在該指令下方用一行縮排簡短註記
+- 不要改寫或刪除已記錄的內容
 
 ### Git
 - commit 訊息用中文、簡短
