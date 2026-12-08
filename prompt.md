@@ -110,6 +110,12 @@
   - 處理註記：clean_gaps.py 新增頭尾各裁切 10 秒（5 分鐘門檻仍以裁切前判斷）；舊結果備份到 analysis/backup_2026-12-08_before_trim/ 後重跑 clean_gaps.py、process.py --all，合格仍為 29 個檔案，窗格 91,296 → 86,864。
 - 16:24　commit
   - 處理註記：單獨 commit analysis/clean_gaps.py 與 prompt.md，未含資料。
+- 16:38　請列出我目前尚未push的東西
+  - 處理註記：git 顯示 main 與 origin/main 同步（16:24 已有 push 紀錄），沒有未 push 的 commit；只列出未 commit 的檔案。
+- 16:29　請幫我寫兩種cnn的py，一個是原始資料，一個是整理過的 <br>呼應作業要求 •CNN分類器，收集資料70%訓練，30%測試，分別比較原始(a)和 處理後（b)差異 <br>我尚未完成所有資料搜集 但我想先試試看已經收集完的大眾運輸項目
+  - 處理註記：新增 analysis/cnn_common.py、cnn_a_raw.py、cnn_b_processed.py（1D CNN，5 秒片段，以日期切 70/30）；.venv 安裝 numpy、torch。以「大眾運輸 vs 其他」各跑 5 次：(a) 86.38%、(b) 86.60%，結果存 analysis/cnn_results/。
+- 16:41　commit
+  - 處理註記：commit 三支 CNN 程式與 prompt.md；cnn_results/ 與資料未含。
 
 ---
 
