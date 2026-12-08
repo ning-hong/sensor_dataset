@@ -121,6 +121,10 @@
   - 處理註記：CLAUDE.md 與 使用說明.md 改為「repo 已連到 GitHub，push 由使用者自己執行，Claude Code 不 push」。
 - 16:45　好 commit
   - 處理註記：commit CLAUDE.md、使用說明.md、prompt.md；未 push。
+- 16:48　請幫我把不該上傳的東西，例如cnn_result加進去ignore，或是你建議要推上去
+  - 處理註記：.gitignore 加入 analysis/cleaned/、processed/、cnn_results/、backup_*/（皆可由程式重建，合計約 230 MB）。
+- 16:52　好 commit
+  - 處理註記：commit .gitignore 與 prompt.md；未 push。
 
 ---
 
