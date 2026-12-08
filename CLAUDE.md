@@ -59,7 +59,7 @@ python -c "from ingest import Dataset; print(Dataset('.').rebuild_all())"   # �
 
 ### 絕對不要
 - **不要讀取、印出、commit `.env`**，也不要把 Token 或 Webhook 網址（`discord.com/api/webhooks/...`）寫進任何檔案或輸出
-- **不要執行 `git push`**，也不要建立 GitHub repo 或設定 remote。版本控制只在本機
+- **不要執行 `git push`**，也不要建立新的 GitHub repo 或更改 remote。repo 已連到 GitHub（`origin`），push 由我自己執行
 - **不要修改或刪除 `raw/` 裡的檔案**，它是唯一的原始資料
 - **不要手動編輯 `mapping.csv` 或重新編號**。要改動作請用 Discord 指令 `/relabel`、`/remove`、`/restore`、`/warning ignore`
 - 不要停止正在執行的 bot，除非我要求

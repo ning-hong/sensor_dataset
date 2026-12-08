@@ -116,6 +116,11 @@
   - 處理註記：新增 analysis/cnn_common.py、cnn_a_raw.py、cnn_b_processed.py（1D CNN，5 秒片段，以日期切 70/30）；.venv 安裝 numpy、torch。以「大眾運輸 vs 其他」各跑 5 次：(a) 86.38%、(b) 86.60%，結果存 analysis/cnn_results/。
 - 16:41　commit
   - 處理註記：commit 三支 CNN 程式與 prompt.md；cnn_results/ 與資料未含。
+- 16:42　列出目前尚未push的東西
+- 16:43　好 幫我更新
+  - 處理註記：CLAUDE.md 與 使用說明.md 改為「repo 已連到 GitHub，push 由使用者自己執行，Claude Code 不 push」。
+- 16:45　好 commit
+  - 處理註記：commit CLAUDE.md、使用說明.md、prompt.md；未 push。
 
 ---
 
