@@ -5,7 +5,11 @@ Deleted data seconds = sum of discarded (<2s) segment durations, not gaps.
 All raw CSVs are assessed and listed in gap_report.csv, but only mapping status=ok
 files can qualify; removed files are reported as 已移除（mapping） and never written
 to cleaned/. Counts are per file.
+Edge trim: after qualification, the first and last TRIM_S seconds of each recording
+(phone handling noise) are dropped from the output; segments shorter than 2 s after
+trimming are dropped too. The 300 s rule is judged on the untrimmed recording.
 """
+import bisect
 import csv
 import hashlib
 import io
@@ -18,6 +22,9 @@ from pathlib import Path
 BASE = Path(__file__).resolve().parent.parent
 OUT = BASE / 'analysis' / 'cleaned'
 ZERO = D('0')
+# Seconds removed from the start and the end of every recording (phone handling noise).
+TRIM_S = D('10')
+MIN_SEGMENT_S = D('2')
 
 
 def read_csv(path):
@@ -63,6 +70,25 @@ def split_segments(times):
     return segments, gaps
 
 
+def trim_segments(times, segments, trim=None):
+    """Restrict segments to [first time + trim, last time - trim].
+    Returns (sid, a, b, duration) for segments still >= MIN_SEGMENT_S long."""
+    trim = TRIM_S if trim is None else trim
+    if not times:
+        return []
+    lo, hi = times[0] + trim, times[-1] - trim
+    out = []
+    for sid, a, b, _ in segments:
+        a2 = bisect.bisect_left(times, lo, a, b)
+        b2 = bisect.bisect_right(times, hi, a, b)
+        if b2 - a2 < 1:
+            continue
+        duration = times[b2-1] - times[a2]
+        if duration >= MIN_SEGMENT_S:
+            out.append((sid, a2, b2, duration))
+    return out
+
+
 def digest(path):
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
@@ -91,6 +117,14 @@ def self_test():
     assert split_segments([]) == ([], [])
     assert split_segments([D('1')])[0][0][3] == 0
     assert sum((s[3] for s in split_segments(list(map(D,['0','0.1','0.1','0.2'])))[0]), ZERO) == D('0.2')
+    # Trim: 0..40 s at 0.1 s steps, gap 15.0->15.6 splits it into [0,15] and [15.6,40].
+    tt = [D(i)/10 for i in range(151)] + [D('15.6') + D(i)/10 for i in range(245)]
+    segs, _ = split_segments(tt)
+    assert len(segs) == 2
+    trimmed = trim_segments(tt, segs, D('10'))
+    assert [(s[0], tt[s[1]], tt[s[2]-1]) for s in trimmed] == [(1, D(10), D(15)), (2, D('15.6'), D(30))]
+    assert trim_segments(tt, segs, D('14')) == [(2, 151, 256, D('10.4'))]   # segment 1 left with 1 s -> dropped
+    assert trim_segments(tt, segs, D('0')) == segs
     try:
         split_segments([D('1'), D('0')])
     except ValueError:
@@ -129,6 +163,8 @@ def main():
         span = times[-1]-times[0] if times else ZERO
         assert span == remaining + removed + gap_seconds
         good, status = classify(meta['status'].strip(), remaining)
+        keep = trim_segments(times, keep)
+        trimmed_remaining = sum((s[3] for s in keep), ZERO)
         report = {'id': path.stem, 'label': meta['label'], 'date': date,
                   'gap 數量': len(gaps), '每個 gap 的位置與長度': json.dumps(gaps, ensure_ascii=False),
                   '刪除的資料秒數': str(removed), '剩餘總秒數': str(remaining),
@@ -136,6 +172,7 @@ def main():
                   'gap 總秒數': str(gap_seconds), '原始跨度秒數': str(span),
                   '保留 segment 數': len(keep), '刪除 segment 數': len(segments)-len(keep),
                   '刪除列數': sum(b-a for _,a,b,d in segments if d < D('2')),
+                  '頭尾各裁切秒數': str(TRIM_S), '裁切後剩餘秒數': str(trimmed_remaining),
                   '輸出列數': sum(b-a for _,a,b,_ in keep) if good else 0}
         results.append((path, comments, header, rows, keep, good, report))
     OUT.mkdir(parents=True, exist_ok=True)
