@@ -145,6 +145,8 @@
   - 處理註記：把 analysis/cnn_results/ 的 4 個檔案複製到 analysis/experiments/2026-12-09_01_全部資料/ 保存（未被 git 忽略，可 commit）。
 - 10:51　好 commit
   - 處理註記：commit prompt.md 與 analysis/experiments/；raw/、mapping.csv 另外 commit；未 push。
+- 11:00　好 資料也commit<br>另外 我想要我每個事件都是單獨的commit
+  - 處理註記：commit raw/S045–S047.csv 與 mapping.csv（新增資料 2026-12-09）；prompt.md 另外單獨 commit；未 push。
 
 ---
 
