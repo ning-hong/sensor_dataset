@@ -206,6 +206,56 @@
 - 14:01　好 存成程式
 然後commit
   - 處理註記：新增 analysis/file_traits.py（平均重力方向、方向變動、晃動 vs 逐檔答錯率），結果存為 analysis/experiments/2026-12-14_05_逐檔答錯/檔案特徵對照.txt、.csv。分成三個 commit：逐檔答錯（程式與結果）、檔案特徵對照（程式與結果）、prompt 紀錄；analysis/notify.py 未納入；未 push。
+- 14:40　請幫我畫簡報用的三類波形對照圖，新增 analysis/plot_waveform.py：
+
+從 mapping.csv 中 status=ok 的資料，走路、腳踏車、大眾運輸各挑一筆代表性的檔案（先列出你挑哪三筆、為什麼，給我確認）
+讀 raw/ 的原始 CSV（略過 # 開頭的行），頭尾各剪 10 秒，取中段連續 10 秒的 gFTotal
+三張子圖左右並排，Y 軸範圍統一，X 軸是秒數
+顏色：走路藍、腳踏車橘、大眾運輸綠；標題用中文（Mac 字型用 PingFang TC 或 Heiti TC，避免中文變方塊）
+背景透明、字體放大，存成 analysis/figures/waveform.png，解析度 300 dpi
+若 .venv 沒有 matplotlib 請先安裝
+請注意不同動作要用不同顏色區分
+  - 處理註記：一次性計算各 status=ok 檔案頭尾剪 10 秒後的 gFTotal 標準差（程式未存檔），挑出最接近類別中位數、無斷點的候選 S046、S047、S027，等待確認；尚未寫程式、未安裝套件。
+- 14:43　好
+  - 處理註記：.venv 安裝 matplotlib 3.11.2。新增 analysis/plot_waveform.py，畫 S046（走路）、S047（腳踏車）、S027（大眾運輸）中段連續 10 秒的 gFTotal，存成 analysis/figures/waveform.png（300 dpi、透明背景、字型 PingFang TC）；只讀取 raw/ 與 mapping.csv，未修改資料；未 commit。
+- 14:56　效果不好 幫我改成白底 感謝
+  - 處理註記：plot_waveform.py 改成白底（取消透明背景），重跑後覆蓋 analysis/figures/waveform.png；未 commit。
+
+## 2026-12-15
+
+- 09:59　我們可以來做個overfitting檢查
+
+# 避免 Overfitting
+
+- **Data Augmentation**：
+  - 線性代數旋轉、平移、翻轉、改亮度、加雜訊…
+- **模型與訓練策略**
+  - 使用較簡單的模型（降維度、減少層數或神經元）
+  - Regularization：L1 / L2
+  - Dropout（隨機丟棄神經元）
+  - Early Stopping：validation loss 不再下降就提早停訓練
+
+幫我設計相關實驗
+  - 處理註記：唯讀查看 cnn_common.py、run_experiments.py 與實驗一～三結果，提出 overfitting 實驗設計（實驗六），等待確認；尚未寫程式。
+- 10:30　老師還有根據 look裡面那張圖書書相對應的統計圖表 可以幫我做嗎 
+順便把look放進ignore
+  - 處理註記：look/ 加入 .gitignore。新增 analysis/learning_curves.py（實驗一的訓練／測試檔案，每類再抽 1 天當驗證集；每個 epoch 記錄訓練／驗證 accuracy 與 loss，50 epochs × 5 seeds），跑 Dropout 0.3 與 0.5，輸出到 analysis/experiments/2026-12-15_06_overfitting/。
+- 10:33　跑完在discord通知我
+  - 處理註記：兩組跑完後用 analysis/notify.py 發 Discord 通知。
+- 10:38　我有點不懂我沒做過實驗你要怎麼跑圖
+  - 處理註記：說明學習曲線是程式訓練 CNN 時逐 epoch 記錄的數值，不需要額外錄資料；未修改程式或資料。
+  - 處理註記：Dropout 0.3 跑完（約 8.5 分鐘）。發現檔名 bug（with_suffix 把「0.3」當副檔名，存成 dropout0.*），導致 0.5 第一次執行被拒絕覆寫並發出失敗通知；已修正 learning_curves.py、把輸出改名為 學習曲線_dropout0.3.*，重跑 0.5。
+- 10:42　好 等0.5跑完再一起看
+- 10:46　跑好用語音通知我執行完畢
+  - 處理註記：跑完後用 macOS 內建 say 指令播放語音通知。
+- 10:46　還要多久
+  - 處理註記：Dropout 0.5 於 10:49 跑完，已發 Discord 通知並播放語音。結果：測試準確率 (a) 87.36%、(b) 86.86%，與 Dropout 0.3（87.27%、86.79%）幾乎相同；輸出 學習曲線_dropout0.5.png/.csv/.txt；未 commit。
+- 11:27　好哇試試看
+  - 處理註記：learning_curves.py 新增 --rotate（訓練時對 gFx/gFy/gFz 做隨機 3D 旋轉；(b) 對 mean、sum 的 xyz 用同一個旋轉矩陣；gFTotal 不動），並在 txt 加上測試 recall 與混淆矩陣；先自我檢查旋轉矩陣正交、角度上限、長度不變。背景依序跑 --rotate 180 與 --rotate 30，跑完發 Discord 與語音通知。
+- 11:47　還要多久
+  - 處理註記：11:50 兩組跑完，已發 Discord 與語音通知。測試準確率：±180° (a) 95.32%、(b) 93.81%；±30° (a) 96.02%、(b) 96.94%（不旋轉約 87%）。輸出 學習曲線_dropout0.3_旋轉180.*、學習曲線_dropout0.3_旋轉30.*；未 commit。
+- 12:00　先commit 再繼續跑
+  - 處理註記：分三個 commit：.gitignore（look/）、學習曲線程式與結果（learning_curves.py、experiments/2026-12-15_06_overfitting/）、prompt 紀錄；analysis/notify.py、plot_waveform.py、figures/ 未納入；未 push。
 
 ---
 
