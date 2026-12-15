@@ -21,3 +21,6 @@ analysis/cleaned/
 analysis/processed/
 analysis/cnn_results/
 analysis/backup_*/
+
+# 老師講義截圖等參考資料（不 commit）
+look/
