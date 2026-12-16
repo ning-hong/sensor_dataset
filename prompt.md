@@ -256,6 +256,17 @@
   - 處理註記：11:50 兩組跑完，已發 Discord 與語音通知。測試準確率：±180° (a) 95.32%、(b) 93.81%；±30° (a) 96.02%、(b) 96.94%（不旋轉約 87%）。輸出 學習曲線_dropout0.3_旋轉180.*、學習曲線_dropout0.3_旋轉30.*；未 commit。
 - 12:00　先commit 再繼續跑
   - 處理註記：分三個 commit：.gitignore（look/）、學習曲線程式與結果（learning_curves.py、experiments/2026-12-15_06_overfitting/）、prompt 紀錄；analysis/notify.py、plot_waveform.py、figures/ 未納入；未 push。
+  - 處理註記：learning_curves.py 新增 --weight-decay（L2）、--l1、--channels（較簡單模型）、--early-stop（patience，換回最佳權重），txt 加上參數量與訓練/測試落差；在暫存資料夾冒煙測試，並確認預設設定與 commit 前的程式結果完全相同。背景兩條佇列跑六組（不旋轉）：L2 1e-3、L2 1e-2、L1 1e-4、通道 8/16/16、通道 32（一層）、Early Stopping patience 10，跑完發 Discord 與語音通知。
+- 12:02　還要多久
+- 16:02　繼續跑啊啊啊啊
+  - 處理註記：背景工作因 Claude Code 工作階段結束而中斷；已完成 L2 1e-3、通道 8/16/16、通道 32、Early Stopping 四組，補跑 L2 1e-2、L1 1e-4（改為獨立執行並用 caffeinate 防止休眠）。
+- 16:10　好 好難過 結果不好
+  - 處理註記：L2 1e-2、L1 1e-4 於 16:19 前補跑完成，六組到齊；各組數字整理成 analysis/experiments/2026-12-15_06_overfitting/總表.md；未 commit。
+
+## 2026-12-16
+
+- 16:06　好 先commit 再繼續跑多組日期
+  - 處理註記：分兩個 commit：overfitting 六組實驗（程式與結果、總表）、prompt 紀錄；未 push。
 
 ---
 
