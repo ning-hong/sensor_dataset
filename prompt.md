@@ -267,6 +267,13 @@
 
 - 16:06　好 先commit 再繼續跑多組日期
   - 處理註記：分兩個 commit：overfitting 六組實驗（程式與結果、總表）、prompt 紀錄；未 push。
+  - 處理註記：新增 analysis/rotation_splits.py（實驗七）：沿用 12/11 補充檢查的 20 組隨機測試日期與實驗一訓練設定，成對比較不旋轉、±30°、±180°；試跑 1 組，不旋轉的準確率與舊結果完全相同。背景執行 20 組，輸出到 analysis/experiments/2026-12-16_07_旋轉增強_多組日期/，跑完發 Discord 與語音通知。
+- 16:09　請問你的圖是處理過的資料(b還是沒處理的(a)
+  - 處理註記：回答波形圖畫的是未做窗格處理的原始資料 (a)；未修改程式或資料。
+- 16:10　再幫我畫一個處理過的圖
+  - 處理註記：plot_waveform.py 新增 --processed，畫 S046、S047、S027 同一段 10 秒的 (b) gFTotal_mean，Y 軸範圍與 (a) 相同，存成 analysis/figures/waveform_processed.png；未 commit。
+- 16:19　好 幫我 commit
+  - 處理註記：分兩個 commit：波形圖（plot_waveform.py 與 (a)、(b) 兩張圖）、prompt 紀錄；未 push。
 
 ---
 
