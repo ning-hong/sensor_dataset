@@ -268,12 +268,26 @@
 - 16:06　好 先commit 再繼續跑多組日期
   - 處理註記：分兩個 commit：overfitting 六組實驗（程式與結果、總表）、prompt 紀錄；未 push。
   - 處理註記：新增 analysis/rotation_splits.py（實驗七）：沿用 12/11 補充檢查的 20 組隨機測試日期與實驗一訓練設定，成對比較不旋轉、±30°、±180°；試跑 1 組，不旋轉的準確率與舊結果完全相同。背景執行 20 組，輸出到 analysis/experiments/2026-12-16_07_旋轉增強_多組日期/，跑完發 Discord 與語音通知。
+- 16:19　還要多久 跑完通知我
+- 16:33　我想要跟其他人說我這個對話在幹嘛 請告訴我
+- 16:35　我要寫給別的視窗看
+  - 處理註記：提供交接文字。實驗七於 16:50 前跑完 20 組，測試準確率平均：(a) 不旋轉 91.70%、±30° 95.86%、±180° 96.20%；(b) 91.95%、96.45%、94.98%。另一次性比較測試集含／不含 S048 的切分（程式未存檔）；未 commit。
 - 16:09　請問你的圖是處理過的資料(b還是沒處理的(a)
   - 處理註記：回答波形圖畫的是未做窗格處理的原始資料 (a)；未修改程式或資料。
 - 16:10　再幫我畫一個處理過的圖
   - 處理註記：plot_waveform.py 新增 --processed，畫 S046、S047、S027 同一段 10 秒的 (b) gFTotal_mean，Y 軸範圍與 (a) 相同，存成 analysis/figures/waveform_processed.png；未 commit。
 - 16:19　好 幫我 commit
   - 處理註記：分兩個 commit：波形圖（plot_waveform.py 與 (a)、(b) 兩張圖）、prompt 紀錄；未 push。
+- 17:12　你可以幫我看一下look裡面的截圖嗎 然後幫我用我的實驗數據畫一組那樣的圖
+  - 處理註記：截圖為老師投影片的 Dropout 0.5 學習曲線；新增 analysis/plot_learning_curve_slide.py，讀實驗六 學習曲線_dropout0.5.csv（未重新訓練）畫 (a)、(b) 的 accuracy 與 loss，存成 analysis/figures/slide_學習曲線_dropout0.5.png；未 commit。
+- 17:14　好 幫我畫旋轉增強的圖
+  我想知道老師的圖的用意還有為什麼我的圖沒有達到那個效果
+  - 處理註記：用 plot_learning_curve_slide.py 讀 學習曲線_dropout0.3_旋轉30.csv（未重新訓練），存成 analysis/figures/slide_學習曲線_dropout0.3_旋轉30.png；說明老師的圖的用意與差異原因；未 commit。
+
+## 2026-12-18
+
+- 22:43　好 幫我 commit
+  - 處理註記：分兩個 commit：簡報用學習曲線圖（plot_learning_curve_slide.py 與 Dropout 0.5、旋轉 ±30° 兩張圖）、prompt 紀錄；報告大綱.md 未納入；未 push。
 
 ---
 
